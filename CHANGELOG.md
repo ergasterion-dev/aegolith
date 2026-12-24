@@ -2,9 +2,9 @@
 
 ## v0.1.0-alpha.7
 
-2026-12-24. Inspects the body of every non-binary content type, reads XML by value, adds the `base64` and `base64url` field types and adds detections for more SQL, command, template, PHP, LDAP, mail, scanner and SSRF techniques. Core module only: the latest `adapters/fiberv2` tag is `v0.1.0-alpha.6`, which requires core alpha.6.
+2026-12-24. Inspects the body of every non-binary content type, reads XML by value, adds the `base64` and `base64url` field types and adds detections for more SQL, command, template, PHP, LDAP, mail, scanner and SSRF techniques. Released for the core module and the Fiber adapter: `adapters/fiberv2/v0.1.0-alpha.7` requires core alpha.7.
 
-> **Upgrading: alpha.7 can newly block requests that alpha.6 let through.** Run it in monitor mode on your traffic first. What can newly block:
+> **Upgrading: alpha.7 can newly block requests that alpha.6 let through.** Run it in monitor mode on your traffic first. This also applies to the Fiber adapter: upgrading `adapters/fiberv2` to alpha.7 brings in core alpha.7. What can newly block:
 >
 > - bodies of allowed textual content types that were not inspected before (`application/soap+xml`, `application/graphql`, `application/yaml`, ..., and a body with no content type), and `AEG-XXE-001` on every inspected XML body;
 > - escaped HTML in XML feeds, which is now read unescaped;

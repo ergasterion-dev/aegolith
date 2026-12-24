@@ -24,7 +24,7 @@ before it runs attack detectors, and runs those detectors only where the input i
 | Topic | Summary |
 |---|---|
 | **What it is** | A Go library. Middleware for `net/http` and Fiber v2, or call `Inspect` yourself. Not a proxy, not a service, no infrastructure. |
-| **Latest release** | `v0.1.0-alpha.7`, 2026-12-24, for the core module; `adapters/fiberv2` is at `v0.1.0-alpha.6`. **It can newly block on upgrade:** [what changed](#whats-new-in-alpha7). |
+| **Latest release** | `v0.1.0-alpha.7`, 2026-12-24, for the core module and `adapters/fiberv2`. **It can newly block on upgrade:** [what changed](#whats-new-in-alpha7). |
 | **Requirements** | Go 1.25 or later. The core depends on the standard library and [libinjection-go](https://github.com/corazawaf/libinjection-go) only; Fiber lives in its own module. |
 | **Cost per request** | 13.7 µs for a search GET and 19.2 µs for a JSON POST: lowest of four `make bench` rounds on an Apple M4 Pro laptop, no policy, measured on the alpha.6 code. A hostile 1 MiB body can cost about 0.45 s. The p99 budget of 50 µs was missed in some runs. [Details and caveats](#performance). |
 | **Corpus** | 226 (no policy) and 227 (typed policy) of 230 attacks blocked, 0 of 195 legitimate requests flagged. The corpus was written by the people who tuned the rules. [Details](#corpus-results). |
@@ -113,8 +113,7 @@ Chi, Gorilla and any other router built on `http.Handler` work through this midd
 The adapter is its own Go module, so the core never pulls in Fiber:
 
 ```sh
-go get github.com/ergasterion-dev/aegolith/adapters/fiberv2@v0.1.0-alpha.6
-go get github.com/ergasterion-dev/aegolith@v0.1.0-alpha.7   # the adapter tag alone selects core alpha.6
+go get github.com/ergasterion-dev/aegolith/adapters/fiberv2@v0.1.0-alpha.7   # requires core alpha.7
 ```
 
 ```go
@@ -500,10 +499,10 @@ Every rule that the code can emit. Rule IDs are `AEG-<CATEGORY>-<NNN>` and are m
 
 ## What's new in alpha.7
 
-`v0.1.0-alpha.7` (2026-12-24) is a release of the core module. The latest `adapters/fiberv2` tag is `v0.1.0-alpha.6`. The full list is in the [changelog](CHANGELOG.md#v010-alpha7).
+`v0.1.0-alpha.7` (2026-12-24) is a release of the core module and of `adapters/fiberv2`, which requires core alpha.7. The full list is in the [changelog](CHANGELOG.md#v010-alpha7).
 
 > [!IMPORTANT]
-> **alpha.7 can newly block requests that alpha.6 let through.** Run it in monitor mode on your traffic before you enforce. New blocks can come from allowed textual content types that were not inspected before, `AEG-XXE-001`, which now runs on every inspected XML body, escaped HTML in XML feeds, `style` attributes on XHTML or SVG elements, command-injection glob, `<<<` redirect and batch loop shapes, the new SQL, template, PHP, LDAP, mail-command, scanner and SSRF checks, and a declared template that ends in `/` requested without it. The false positives to expect are listed in the threat model: [XML bodies](docs/threat-model.md#xml-bodies), [command injection](docs/threat-model.md#command-injection-techniques-added-in-alpha7), [SQL](docs/threat-model.md#sql-techniques-added-in-alpha7), [template, PHP and LDAP](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7), [mail commands, assistant files and URL spellings](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7).
+> **alpha.7 can newly block requests that alpha.6 let through, also through the Fiber adapter.** Run it in monitor mode on your traffic before you enforce. New blocks can come from allowed textual content types that were not inspected before, `AEG-XXE-001`, which now runs on every inspected XML body, escaped HTML in XML feeds, `style` attributes on XHTML or SVG elements, command-injection glob, `<<<` redirect and batch loop shapes, the new SQL, template, PHP, LDAP, mail-command, scanner and SSRF checks, and a declared template that ends in `/` requested without it. The false positives to expect are listed in the threat model: [XML bodies](docs/threat-model.md#xml-bodies), [command injection](docs/threat-model.md#command-injection-techniques-added-in-alpha7), [SQL](docs/threat-model.md#sql-techniques-added-in-alpha7), [template, PHP and LDAP](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7), [mail commands, assistant files and URL spellings](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7).
 
 | Area | Change |
 |---|---|

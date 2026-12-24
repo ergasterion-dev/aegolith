@@ -8,16 +8,17 @@ module stays free of Fiber.
 ## Install
 
 ```sh
-go get github.com/ergasterion-dev/aegolith/adapters/fiberv2@v0.1.0-alpha.6
+go get github.com/ergasterion-dev/aegolith/adapters/fiberv2@v0.1.0-alpha.7
 ```
 
-That adapter release requires core `v0.1.0-alpha.6`. To run it with core
-`v0.1.0-alpha.7`, also upgrade the core, after reading
-[what alpha.7 can newly block](../../CHANGELOG.md#v010-alpha7):
+That adapter release requires core `v0.1.0-alpha.7`, so the command above
+upgrades the core too.
 
-```sh
-go get github.com/ergasterion-dev/aegolith@v0.1.0-alpha.7
-```
+> [!IMPORTANT]
+> **Upgrading from adapter `v0.1.0-alpha.6` can newly block requests** that it
+> let through, because it brings in core alpha.7. Read
+> [what alpha.7 can newly block](../../CHANGELOG.md#v010-alpha7) and run it in
+> monitor mode on your traffic before you enforce.
 
 ## Usage
 
@@ -76,14 +77,11 @@ slash the template does not have (without `StrictRouting` Fiber serves it
 with the same handler, so such a health check stays blocked) and `%2F` in a
 parameter or wildcard segment (`UnescapePath` splits on it).
 
-Core `v0.1.0-alpha.6` still excuses a declared template that ends in `/`,
-requested without that slash, and with `StrictRouting` a template without
-parameters is then served by a later `:name`, `*` or catch-all handler, if
-there is one. With that version, if that could happen, register the route and
-declare its template without the final slash. Core `v0.1.0-alpha.7`
-([changelog](../../CHANGELOG.md#v010-alpha7)) reports that request too,
-also where Fiber serves it with the declared handler (without `StrictRouting`,
-or with a parameter in the template).
+A declared template that ends in `/` does not excuse the same path requested
+without that slash, also where Fiber serves it with the declared handler
+(without `StrictRouting`, or with a parameter in the template). Core
+`v0.1.0-alpha.6` did excuse it; see the
+[changelog](../../CHANGELOG.md#v010-alpha7).
 
 See the
 [threat model](../../docs/threat-model.md#changes-in-alpha6-and-what-they-cost)
@@ -106,7 +104,7 @@ inspection (default 1 MiB, so 2 MiB+1), matching what the engine inspects of
 an over-cap body. A body over `MaxBodyBytes` raises `AEG-PROTO-003`, which
 blocks by default and stops the inspection there, so enforce mode is
 unaffected and a padded body is refused. (Core `v0.1.0-alpha.1` only monitored
-it; this adapter requires core `v0.1.0-alpha.6` or later.)
+it; this adapter requires core `v0.1.0-alpha.7` or later.)
 If you set it back to monitor, an attack placed after `2 x MaxBodyBytes` of
 padding reaches the handler. Fiber's default `BodyLimit` (4 MiB) is larger than `max_body_bytes`,
 so set `fiber.Config{BodyLimit: ...}` at or below it as well.
@@ -116,7 +114,7 @@ so set `fiber.Config{BodyLimit: ...}` at or below it as well.
 Since alpha.4 the copy is always `2 x MaxBodyBytes+1` for an over-cap body, in
 enforce mode too (one extra copy of at most `MaxBodyBytes`), and monitor mode
 inspects up to that size. A JSON or multipart body cut only by the cap does
-not raise `AEG-PROTO-020` (this adapter requires core alpha.6 or later, which has
+not raise `AEG-PROTO-020` (this adapter requires core alpha.7 or later, which has
 that fix).
 
 The handler still receives the complete, unmodified body.
