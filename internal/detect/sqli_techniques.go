@@ -348,14 +348,14 @@ func trailingEnding(s string) (sqlEnding, int) {
 //     '#' comment: "x'or 1=1#". French "d'or" and "l'or" (gold) do not match.
 //   - (b) the quote, blanks, one of spacedKeywords, at most maxBreakoutSpan
 //     bytes, and a closing comment or ';': "x' mod 2;".
-//   - (c) the quote, blanks, one of ^ & | % < > ~ -, blanks, a name and a
-//     closing "--" comment: "x' ^ y--".
-//   - (d) the quote written "\'", then "and" or "or", a name directly
-//     followed by '(', and a ")" with ';' at the end: "\' or f();".
 //
-// In (b) and (c), where nothing is glued to the quote, it must also read as
+// In (b), where nothing is glued to the quote, it must also read as
 // a closing one (see closesString): code and prose that open a quoted string
 // ("s += ' div ';") and a plural ("the kids' mod #") do not match.
+//
+// A symbol after the quote ("x' ^ y--") and an escaped quote before a call
+// ("\' or f();") are not read: they flagged ordinary text and added no
+// detection.
 //
 // Only two quotes can qualify, the first that is not an apostrophe and the
 // last in s, so the work is a fixed number of passes over s.
@@ -373,13 +373,7 @@ func hasQuoteBreakout(s string) bool {
 	if last := strings.LastIndexByte(s, '\''); comment && (first < 0 || first >= last) && gluedBreakoutAt(s, last, cs) {
 		return true
 	}
-	if first < 0 {
-		return false
-	}
-	if end == semicolonEnding && escapedCallAt(s, first, cs) {
-		return true
-	}
-	return closesString(s, first) && (spacedBreakoutAt(s, first, cs) || end == dashEnding && symbolBreakoutAt(s, first, cs))
+	return first >= 0 && closesString(s, first) && spacedBreakoutAt(s, first, cs)
 }
 
 // closesString reports whether the quote s[q] reads as the one that closes a
@@ -455,51 +449,6 @@ func spacedBreakoutAt(s string, q, cs int) bool {
 		return e <= cs && cs-e <= maxBreakoutSpan
 	}
 	return false
-}
-
-// symbolBreakoutAt reports shape (c) of hasQuoteBreakout at the quote s[q].
-func symbolBreakoutAt(s string, q, cs int) bool {
-	k := blanksAfter(s, q+1)
-	if k == q+1 || k >= len(s) || strings.IndexByte("^&|%<>~-", s[k]) < 0 {
-		return false
-	}
-	n := blanksAfter(s, k+1)
-	if n == k+1 || n >= len(s) || !isLetter(s[n]) && s[n] != '_' {
-		return false
-	}
-	for n < len(s) && isIdentByte(s[n]) {
-		n++
-	}
-	return blanksAfter(s, n) == cs
-}
-
-// escapedCallAt reports shape (d) of hasQuoteBreakout at the quote s[q], with
-// the ';' at cs.
-func escapedCallAt(s string, q, cs int) bool {
-	if q == 0 || s[q-1] != '\\' {
-		return false
-	}
-	k := blanksAfter(s, q+1)
-	switch {
-	case wordAt(s, k, "and"):
-		k += len("and")
-	case wordAt(s, k, "or"):
-		k += len("or")
-	default:
-		return false
-	}
-	k = blanksAfter(s, k)
-	if k >= len(s) || !isLetter(s[k]) && s[k] != '_' {
-		return false
-	}
-	for k < len(s) && isIdentByte(s[k]) {
-		k++
-	}
-	e := cs
-	for e > 0 && isSQLBlank(s[e-1]) {
-		e--
-	}
-	return k < e-1 && s[k] == '(' && s[e-1] == ')'
 }
 
 // blanksAfter returns the index of the first byte at or after i that is not a

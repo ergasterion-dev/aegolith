@@ -103,6 +103,30 @@ func TestXMLValuesAreScanned(t *testing.T) {
 	}
 }
 
+// The attribute values of a rendered element are read only inside its rebuilt
+// tag, so a check that needs the start or the end of a value does not see
+// them: an accepted miss (threat model, "XML bodies").
+func TestXMLRenderedAttributeAcceptedMisses(t *testing.T) {
+	for _, tc := range []struct{ v, rule string }{
+		{"zz' mod 2;", "AEG-SQLI-001"},
+		// A mail command that has to end its line.
+		{"a&#10;RETR 1", "AEG-CRLF-001"},
+	} {
+		v := tc.v
+		e := xmlEngine(t, model.ModeMonitor, model.Limits{})
+		wantRule(t, postBody(e, "application/xml", `<r><q a="`+v+`"/></r>`), tc.rule)
+		for _, body := range []string{
+			`<r xmlns:h="http://www.w3.org/1999/xhtml"><h:p title="` + v + `"/></r>`,
+			`<r xmlns:s="http://www.w3.org/2000/svg"><s:g id="` + v + `"/></r>`,
+			`<r><script a="` + v + `"/></r>`,
+		} {
+			if d := postBody(e, "application/xml", body); hasMatch(d, tc.rule, "body") {
+				t.Errorf("%s: %+v, want no %s", body, d.Matches, tc.rule)
+			}
+		}
+	}
+}
+
 func TestXMLRenderedElements(t *testing.T) {
 	for _, tc := range []struct{ name, body, rule string }{
 		{"script child", `<order><note>hi</note>` + xmlScript + `</order>`, "AEG-XSS-001"},

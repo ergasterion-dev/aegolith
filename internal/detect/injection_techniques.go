@@ -581,8 +581,10 @@ func hasLDAPTechnique(s string) bool { return hasLDAPBreakout(s) || hasLDAPExten
 // attr is an attribute name (see ldapAttrEnd):
 //
 //   - )(attr~= or )(attr=*
-//   - ) then ! & or |, then (attr= ~= >= or <=. With >= or <= the name holds
-//     no ".": "(df.a>0)&(df.b>=2)" is data-frame code.
+//   - ) then ! & or |, then (attr=*, (attr~= or (attr >= or <=. With >= or <=
+//     the name holds no ".": "(df.a>0)&(df.b>=2)" is data-frame code. A plain
+//     "=" value is not read: "(type=a)&(color=red)" is ordinary text, and an
+//     LDAP server that reads one filter ignores such a second clause.
 //   - ( then | & or !, then (attr=
 //   - )(&) or )(|)
 //
@@ -622,12 +624,14 @@ func hasLDAPBreakout(s string) bool {
 			continue
 		}
 		value := s[end+len(op):]
+		// The "=" forms and "~=" that follow a ")".
+		presence := op == "~=" || op == "=" && strings.HasPrefix(value, "*")
 		var shape bool
 		switch {
 		case afterClose:
-			shape = op == "~=" || op == "=" && strings.HasPrefix(value, "*")
+			shape = presence
 		case closeJoined:
-			shape = op == "=" || op == "~=" || strings.IndexByte(s[at+1:end], '.') < 0
+			shape = presence || op != "=" && strings.IndexByte(s[at+1:end], '.') < 0
 		default:
 			shape = op == "="
 		}

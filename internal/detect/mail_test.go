@@ -224,6 +224,7 @@ func TestMailAcceptedFalsePositives(t *testing.T) {
 		"Gate:\nB737 SEARCH ALL", "Cabin:\nA320 SEARCH TEXT box", "Form:\nA101 LOGIN page error",
 		"SMTP\nAUTH LOGIN\nis disabled", "Status:\nAUTH LOGIN Disabled", "Cols:\n1 STORE 5",
 		"Parts:\nA320 FETCH 2 (spare)", "Menu:\nA320 SELECT \"Premium\"",
+		"Hi\nHELO e.g.\nthanks",
 	)
 }
 

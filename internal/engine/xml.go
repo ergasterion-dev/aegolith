@@ -274,7 +274,7 @@ const (
 
 // xmlCharset sorts a declared encoding name (any case). Tokenized are
 // UTF-8 and these ASCII-compatible, stateless encodings, under their
-// standard (WHATWG and IANA) names and aliases: US-ASCII, the ISO-8859
+// common standard (WHATWG and IANA) names and aliases: US-ASCII, the ISO-8859
 // parts and Latin-N names, Windows-874 (TIS-620) and Windows-1250 to 1258,
 // KOI8-R and KOI8-U, Shift_JIS (Windows-31J), EUC-JP, EUC-KR (Windows-949),
 // GB2312, GBK (Windows-936, EUC-CN), GB18030 and Big5. Each of them except

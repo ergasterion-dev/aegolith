@@ -477,7 +477,8 @@ func TestPHPSuppressedCall(t *testing.T) {
 var ldapShapes = map[string]func(attr string) string{
 	"close-approx":   func(a string) string { return "x)(" + a + "~=y" },
 	"close-presence": func(a string) string { return "x)(" + a + "=*" },
-	"close-not":      func(a string) string { return "x)!(" + a + "=y" },
+	"close-not":      func(a string) string { return "x)!(" + a + "=*y" },
+	"close-and-star": func(a string) string { return "x)&(" + a + "=*" },
 	"close-and":      func(a string) string { return "x)&(" + a + "~=y" },
 	"close-or-ge":    func(a string) string { return "x)|(" + a + ">=1" },
 	"close-and-le":   func(a string) string { return "x)&(" + a + "<=1" },
@@ -511,7 +512,7 @@ func TestLDAPAttributeBounds(t *testing.T) {
 	// operator is read as code.
 	checkLDAPTechnique(t, true,
 		"x)(a.b_c=*",
-		"x)!(a.b_c=y",
+		"x)!(a.b_c=*",
 		"(|(a.b_c=y",
 		"x)&(a.b_c~=y",
 		"x)|(a_c>=1",
@@ -532,9 +533,9 @@ func TestLDAPTechniques(t *testing.T) {
 		"x:2.5.13.5:=y",
 		"(groupType:1.2.840.113556.1.4.804:=4)",
 		"=cn:10.20.30.40:=y",
-		// An unterminated filter, and an empty value.
+		// An unterminated filter.
 		"(|(uid=",
-		"x)!(cn=",
+		"x)!(cn=*",
 		"x)(cn=*)(sn=1",
 		// The ":dn:" form, whose last name before the OID is "dn".
 		"o:dn:2.5.13.5:=y",
@@ -542,7 +543,7 @@ func TestLDAPTechniques(t *testing.T) {
 		"(|(cn=Ann Lee, sales)",
 		// A later match is read after one that does not.
 		"if(!(n=read())) (|(uid=1",
-		"a==b)|(c=1) x)|(d=2",
+		"a==b)|(c=1) x)|(d=*2",
 	)
 }
 
@@ -568,6 +569,15 @@ func TestLDAPTechniquesClear(t *testing.T) {
 		"( |(y=1",
 		"(~(y=1",
 		"(!!(y=1",
+		// After ")" and "&", "|" or "!", an "=" value that does not start
+		// with "*": ordinary filter-like text.
+		"(type=a)&(color=red)",
+		"see (sort=asc)&(page=2)",
+		"Recipe: mix (flour)&(sugar=200g)",
+		"| (x=1)&(y=2) |",
+		"range=(0,10)&(sort=asc)",
+		"cond = (a)|(b=1)",
+		`re := "(a)|(id=\\d+)"`,
 		"(|(y>=1",
 		"(&(y~=1",
 		"(!(y<=1",
@@ -625,6 +635,8 @@ func TestInjectionTechniqueAcceptedFalsePositives(t *testing.T) {
 		// Perl and LaTeX text.
 		`print "Now: @{[ scalar localtime ]}\n";`,
 		`\begin{tabular}{l@{[mm]}r}`,
+		// An Objective-C dictionary literal keyed by a message.
+		"NSDictionary *d = @{[self key]: v};",
 	)
 	checkPHPCall(t, true,
 		// JavaScript template text whose first part is not a plain path.
@@ -652,6 +664,11 @@ func TestInjectionTechniqueAcceptedFalsePositives(t *testing.T) {
 		"$_reset();",
 		// A price template.
 		"${amount}($currency)",
+		// A lower-case LaTeX index, and prose with a word in parentheses
+		// directly before a quoted argument.
+		"$a[n](x) is the n-th term",
+		`Operating (System)("Linux")`,
+		"then (exec)('reload')",
 		// C, and prose that quotes a listed name before a parenthesis.
 		"(assert)(ptr != NULL);",
 		`the "system"(s) check`,
@@ -688,11 +705,9 @@ func TestInjectionTechniqueAcceptedFalsePositives(t *testing.T) {
 		// Code without blanks.
 		"if(!(x=y)) return;",
 		"mask = df[(x>0)&(y<=5)]",
-		"cond = (a)|(b=1)",
-		`re := "(a)|(id=\\d+)"`,
 		"re = /(\\?|#)(&)/",
-		// A query string with parentheses inside a text value.
-		"range=(0,10)&(sort=asc)",
+		// Lua and the like: "~=" after ")(".
+		"if f(x)(y~=2) then",
 	)
 }
 
@@ -754,6 +769,13 @@ func TestInjectionTechniqueAcceptedMisses(t *testing.T) {
 	checkLDAPTechnique(t, false,
 		"x)(uid=admin",
 		"x)(uid>=1",
+		// Injected clauses after ")" and "&", "|" or "!" with a plain "="
+		// value.
+		"x)&(uid=bob",
+		"x)|(uid=admin",
+		"x)|(objectClass=user)",
+		"x)!(cn=",
+		"*)&(uid=bob",
 		"(|(uid>=1",
 		"x)( uid=*",
 		"x)(uid =*",

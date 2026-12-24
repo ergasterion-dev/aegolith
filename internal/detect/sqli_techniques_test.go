@@ -323,57 +323,22 @@ func TestSQLiSpacedKeywordBreakout(t *testing.T) {
 	})
 }
 
-func TestSQLiSymbolBreakout(t *testing.T) {
-	var positives []string
-	for _, op := range []string{"^", "&", "|", "%", "<", ">", "~", "-"} {
-		positives = append(positives, "zz' "+op+" flag--", "7' "+op+"  _x9 -- -")
-	}
-	assertSQLTechnique(t, true, positives)
-	assertSQLTechnique(t, false, []string{
-		"Menu: 'Mac' & cheese --",
-		"'Hamlet' - Shakespeare--",
-		"The 'Pro' > Basic --",
-		"Kids' - toys--",
-		"THE BOSS' - notes --",
-		`$sep = ' ^ x--`,
-		`printf(' - done --`,
-		`title: ' - draft --`,
-		"Use the flag ' - verbose --",
-		"zz' = flag--",
-		"zz' || flag--",
-		"zz'^flag--",
-		"zz' ^flag--",
-		"zz' ^ 7--",
-		"zz' ^ two words--",
-		"zz' ^ flag#",
-		"zz' ^ flag;",
-		"zz' ^ flag -- more",
-		"zz' ^ flag",
-		"I'm here - waiting --",
-	})
-}
-
-func TestSQLiEscapedQuoteBreakout(t *testing.T) {
-	assertSQLTechnique(t, true, []string{
+// Two shapes are not read: a quote, a symbol and a name before "--", and an
+// escaped quote before a call that ends in ';'. They added no detection in
+// the measurement and flagged ordinary text. Accepted misses (threat model).
+func TestSQLiRemovedBreakoutShapes(t *testing.T) {
+	removed := []string{
 		`\' or version();`,
 		`zz\'and sleep(1);`,
 		`zz\'  OR  pg_x(1, 'a');`,
 		`zz\' or f() ; `,
-	})
-	assertSQLTechnique(t, false, []string{
-		// An earlier quote: the string was opened in the value itself.
-		`$q = 'a\' or foo();`,
-		`log('Ben\' and jerry(s)');`,
-		`' or version();`,
-		`zz\' or version()`,
-		`zz\' or version(); done`,
-		`zz\' or version;`,
-		`zz\' or (1);`,
-		`zz\' or two words();`,
-		`zz\' also version();`,
-		`zz\' ordinal();`,
-		`it\'s done();`,
-	})
+		"the 5' - approx--",
+		`Escape it with \' or retry();`,
+	}
+	for _, op := range []string{"^", "&", "|", "%", "<", ">", "~", "-"} {
+		removed = append(removed, "zz' "+op+" flag--", "7' "+op+"  _x9 -- -")
+	}
+	assertSQLTechnique(t, false, removed)
 }
 
 // sqliTechniqueClean is ordinary text near the new shapes that neither SQL
@@ -445,12 +410,11 @@ var sqliTechniqueAcceptedFalsePositives = []string{
 	"we can'not do it --",
 	"Y'not --",
 	"goin' sounds like a plan --",
-	"the 5' - approx--",
+	"I'm 5'or so tall --",
 	// A password of the same shape.
 	"Ab9'or#",
 	// Code in a text that starts with the quote.
 	"' mod 4;",
-	`Escape it with \' or retry();`,
 }
 
 // sqliTechniqueAcceptedMisses are attack shapes the new AEG-SQLI-001 checks
@@ -475,15 +439,10 @@ var sqliTechniqueAcceptedMisses = []string{
 	// comment after it.
 	`1 and (version())::int`,
 	`7)::int--`,
-	// Breakouts: a second quote first, a plural possessive, no blanks, a
-	// number as the operand.
+	// Breakouts: a second quote first, a plural possessive, no blanks.
 	`'' mod 1--`,
 	`users' mod 1--`,
-	`users' ^ flag--`,
 	`x ' mod 1--`,
-	`x ' ^ flag--`,
-	`zz'^flag--`,
-	`zz' ^ 7--`,
 	`d'or 1=1 flag#`,
 	`x' and 'a'or flag--`,
 	`zz'or 'a'--`,
@@ -505,7 +464,6 @@ func TestSQLiTechniquesPercentDecoded(t *testing.T) {
 		"7%29%3A%3Aint%20and%201",
 		"zz%27or%20flag--",
 		"zz%27%20mod%20flag%23",
-		`zz%5C%27%20or%20f%28%29%3B`,
 	} {
 		if hasSQLTechnique(v) {
 			t.Errorf("hasSQLTechnique(%q) = true, want false before decoding", v)

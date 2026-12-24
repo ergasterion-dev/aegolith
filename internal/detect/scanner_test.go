@@ -384,3 +384,21 @@ func TestProbePathAssistantConfigFalsePositives(t *testing.T) {
 	probe := Hit{RuleID: "AEG-SCANNER-002", Category: model.CatScanner, Severity: model.SeverityMedium}
 	assertHits(t, "ProbePath", ProbePath, probe, []string{"/.continue", "/.zed.png", "/.roo/status", "/.cursor.next"})
 }
+
+// Three attack shapes no rule reads: a Ruby process launch with a quoted
+// command, a legacy VML frame tag and a shell loop with a command body.
+// Accepted misses (threat model, "Known gaps found in the alpha.7 review").
+func TestAlpha7ReviewAcceptedMisses(t *testing.T) {
+	for _, v := range []string{
+		`Process.spawn("uname -a")`,
+		`<v:vmlframe src="https://example.com/a.vml#x">`,
+		`for f in a b; do uname -a; done`,
+	} {
+		if h := ScanText(v); len(h) != 0 {
+			t.Errorf("ScanText(%q) = %v, want none", v, h)
+		}
+		if h := ScanQueryText(v); len(h) != 0 {
+			t.Errorf("ScanQueryText(%q) = %v, want none", v, h)
+		}
+	}
+}
