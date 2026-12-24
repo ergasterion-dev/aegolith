@@ -4,6 +4,12 @@ ADAPTERS := adapters/fiberv2
 # benchmarks, not this).
 BENCHDIR := bench
 FUZZTIME ?= 10s
+# govulncheck is always run at this version: an older installed binary cannot
+# load packages for the go.mod toolchain. golangci-lint uses an installed v2
+# if there is one, else the pinned version.
+GOVULNCHECK ?= $(GO) run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+GOLANGCI ?= $(shell golangci-lint version 2>/dev/null | grep -q 'version 2\.' && echo golangci-lint || echo '$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0')
+LINTFLAGS := --config='$(CURDIR)/.golangci.yml'
 # Length and rate of "make bench-load".
 DURATION ?= 1h
 RPS ?= 2000
@@ -11,7 +17,7 @@ RPS ?= 2000
 # ("." would also walk scratch directories such as .superpowers/).
 GOFILES := git ls-files --cached --others --exclude-standard -z '*.go'
 
-.PHONY: build test test-quick vet fmt fmt-check bench bench-waf bench-load fuzz-quick corpus perf ci
+.PHONY: build test test-quick vet fmt fmt-check bench bench-waf bench-load fuzz-quick corpus perf lint vuln ci
 
 build:
 	CGO_ENABLED=0 $(GO) build ./...
@@ -36,6 +42,17 @@ vet:
 	$(GO) vet ./...
 	@if [ -d $(ADAPTERS) ]; then cd $(ADAPTERS) && $(GO) vet ./...; fi
 	@if [ -d $(BENCHDIR) ]; then cd $(BENCHDIR) && $(GO) vet ./...; fi
+
+lint:
+	$(GOLANGCI) run $(LINTFLAGS) ./...
+	@if [ -d $(ADAPTERS) ]; then cd $(ADAPTERS) && $(GOLANGCI) run $(LINTFLAGS) ./...; fi
+	@if [ -d $(BENCHDIR) ]; then cd $(BENCHDIR) && $(GOLANGCI) run $(LINTFLAGS) ./...; fi
+
+# Needs network access to the Go vulnerability database.
+vuln:
+	$(GOVULNCHECK) ./...
+	@if [ -d $(ADAPTERS) ]; then cd $(ADAPTERS) && $(GOVULNCHECK) ./...; fi
+	@if [ -d $(BENCHDIR) ]; then cd $(BENCHDIR) && $(GOVULNCHECK) ./...; fi
 
 fmt:
 	$(GOFILES) | xargs -0 gofmt -w
@@ -74,4 +91,4 @@ corpus:
 perf:
 	AEGOLITH_PERF=1 $(GO) test -run LatencyBudget -count=1 -v .
 
-ci: fmt-check vet test corpus
+ci: fmt-check vet lint vuln test corpus

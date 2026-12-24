@@ -25,10 +25,12 @@ make test-quick   # go test ./... in both modules, no -race
 make vet          # go vet in both modules
 make fmt          # gofmt -w on tracked and untracked Go files
 make corpus       # the attack and legitimate corpus, with the per-category table
+make lint         # golangci-lint with .golangci.yml, all modules
+make vuln         # govulncheck, all modules; needs network
 make bench        # benchmarks with allocations, both modules
 make perf         # latency budget (p99 < 50 µs); wall-clock, never under -race
 make fuzz-quick   # every fuzz target for FUZZTIME (default 10s) each
-make ci           # fmt-check, vet, test, corpus: what must pass before you push
+make ci           # fmt-check, vet, lint, vuln, test, corpus: what must pass before you push
 ```
 
 Install the pre-commit hook once (it runs `make fmt-check vet test-quick`):

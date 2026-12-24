@@ -316,7 +316,7 @@ func TestProbePathAndUserAgentLinear(t *testing.T) {
 	for name, unit := range agents {
 		check("ua "+name, func(n int) func() {
 			ua := strings.Repeat(unit, n/len(unit))
-			return func() { UserAgent(ua) }
+			return func() { UserAgent(ua) } //nolint:staticcheck // timed, result not needed
 		})
 	}
 }

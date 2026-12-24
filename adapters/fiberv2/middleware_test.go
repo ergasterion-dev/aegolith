@@ -305,7 +305,7 @@ func TestFiberRequestSurvivesBufferReuse(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() { _ = app.Listener(ln) }()
-	defer app.Shutdown()
+	defer func() { _ = app.Shutdown() }()
 	c, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
@@ -368,7 +368,7 @@ func rawServerWait(t *testing.T, raw string, wait time.Duration) (seen http.Head
 		t.Fatal(err)
 	}
 	go func() { _ = app.Listener(ln) }()
-	defer app.Shutdown()
+	defer func() { _ = app.Shutdown() }()
 	c, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)

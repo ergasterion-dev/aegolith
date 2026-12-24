@@ -41,7 +41,7 @@ func TestInspectPanicFailOpen(t *testing.T) {
 	e := newEngine(t, Options{FailOpen: true})
 	e.testHook = func(*model.Request) {
 		var m map[string]int
-		m["x"] = 1
+		m["x"] = 1 //nolint:staticcheck // the panic is what the test is about
 	}
 	if d := e.Inspect(req); d.Action != model.ActionAllow || d.Err == nil {
 		t.Fatalf("runtime panic: %+v", d)

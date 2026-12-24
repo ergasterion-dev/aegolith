@@ -1,0 +1,26 @@
+# Used by "make lint" for all three modules. The set is small on purpose:
+# checks that find bugs, without style rewrites.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+  settings:
+    staticcheck:
+      # SA: correctness. S1: simplifications. The style (ST) and quickfix
+      # (QF) groups are off.
+      checks: ["SA*", "S1*"]
+  exclusions:
+    # Allows ignored errors from Close, Flush, os.Remove, os.Setenv and
+    # printing.
+    presets:
+      - std-error-handling
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

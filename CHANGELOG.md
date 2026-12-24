@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Building this repository:** the three `go.mod` files set `toolchain go1.26.12`, for standard library security fixes. The minimum Go version for importers is still 1.25.
+- **`make ci`** now also runs `make lint` (golangci-lint, `.golangci.yml`) and `make vuln` (govulncheck). `make vuln` needs network access.
 - **Fiber adapter:** requires `github.com/andybalholm/brotli` v1.2.7 (indirect, through Fiber), which fixes GO-2026-6888. Not in a tagged release yet.
 
 ## v0.1.0-alpha.7
