@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fiber adapter:** requires `github.com/andybalholm/brotli` v1.2.7 (indirect, through Fiber), which fixes GO-2026-6888. Not in a tagged release yet.
+
 ## v0.1.0-alpha.7
 
 2026-12-24. Inspects the body of every non-binary content type, reads XML by value, adds the `base64` and `base64url` field types and adds detections for more SQL, command, template, PHP, LDAP, mail, scanner and SSRF techniques. Released for the core module and the Fiber adapter: `adapters/fiberv2/v0.1.0-alpha.7` requires core alpha.7.
