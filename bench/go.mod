@@ -2,6 +2,8 @@ module github.com/ergasterion-dev/aegolith/bench
 
 go 1.25
 
+toolchain go1.26.12
+
 replace github.com/ergasterion-dev/aegolith => ../
 
 require (

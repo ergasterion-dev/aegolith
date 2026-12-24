@@ -17,7 +17,7 @@ The core module depends on the standard library and `github.com/corazawaf/libinj
 
 ## Development
 
-Requirements: Go (see `go.mod`) and `make`.
+Requirements: Go and `make`. Each `go.mod` has a `toolchain` line (`go1.26.12`), so with the default `GOTOOLCHAIN=auto` an older Go downloads that release for work in this repository. A `toolchain` line has no effect on programs that import the modules: their minimum stays the `go` line, 1.25.
 
 ```sh
 make test         # go test -race, then the plain run, in both modules

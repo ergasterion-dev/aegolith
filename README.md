@@ -25,7 +25,7 @@ before it runs attack detectors, and runs those detectors only where the input i
 |---|---|
 | **What it is** | A Go library. Middleware for `net/http` and Fiber v2, or call `Inspect` yourself. Not a proxy, not a service, no infrastructure. |
 | **Latest release** | `v0.1.0-alpha.7`, 2026-12-24, for the core module and `adapters/fiberv2`. **It can newly block on upgrade:** [what changed](#whats-new-in-alpha7). |
-| **Requirements** | Go 1.25 or later. The core depends on the standard library and [libinjection-go](https://github.com/corazawaf/libinjection-go) only; Fiber lives in its own module. |
+| **Requirements** | Go 1.25 or later. The core depends on the standard library and [libinjection-go](https://github.com/corazawaf/libinjection-go) only; Fiber lives in its own module. Go 1.25 no longer gets every security fix (`govulncheck` reports standard library issues fixed only in 1.26), so build your service with a patched, supported release. |
 | **Cost per request** | 13.7 µs for a search GET and 19.2 µs for a JSON POST: lowest of four `make bench` rounds on an Apple M4 Pro laptop, no policy, measured on the alpha.6 code. A hostile 1 MiB body can cost about 0.45 s. The p99 budget of 50 µs was missed in some runs. [Details and caveats](#performance). |
 | **Corpus** | 226 (no policy) and 227 (typed policy) of 230 attacks blocked, 0 of 195 legitimate requests flagged. The corpus was written by the people who tuned the rules. [Details](#corpus-results). |
 | **Safe start** | Monitor mode does not block on matches; it reports what would have been blocked. With `fail_open` set to `false`, an internal error or panic still blocks. |
