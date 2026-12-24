@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-alpha.7
+
+2026-12-24. Inspects the body of every non-binary content type, reads XML by value, adds the `base64` and `base64url` field types and adds detections for more SQL, command, template, PHP, LDAP, mail, scanner and SSRF techniques. Core module only: the latest `adapters/fiberv2` tag is `v0.1.0-alpha.6`, which requires core alpha.6.
+
+> **Upgrading: alpha.7 can newly block requests that alpha.6 let through.** Run it in monitor mode on your traffic first. What can newly block:
+>
+> - bodies of allowed textual content types that were not inspected before (`application/soap+xml`, `application/graphql`, `application/yaml`, ..., and a body with no content type), and `AEG-XXE-001` on every inspected XML body;
+> - escaped HTML in XML feeds, which is now read unescaped;
+> - a `style` attribute on an XHTML or SVG element in XML;
+> - command-injection shapes: a shell glob that names a system file, a `<<<` here-string written against a word, a Windows batch `FOR` loop after an operator;
+> - the new SQL, template, PHP, LDAP, mail-command, scanner and SSRF checks;
+> - a request without the final `/` of a declared template that ends in `/`, when it looks like a probe or backup file.
+>
+> The false positives to expect are listed below and, with how to exclude them, in the threat model: [XML bodies](docs/threat-model.md#xml-bodies), [command injection](docs/threat-model.md#command-injection-techniques-added-in-alpha7), [SQL](docs/threat-model.md#sql-techniques-added-in-alpha7), [template, PHP and LDAP](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7), [mail commands, assistant files and URL spellings](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7).
 
 ### Mail command injection, AI-assistant files and URL spellings (`AEG-CRLF-001`, `AEG-SCANNER-002`, `AEG-SSRF-*`)
 
@@ -29,7 +42,7 @@
 - OpenDocument flat XML types (`application/vnd.oasis.opendocument.text-flat-xml`, and any `+xml` type under that prefix) are XML, no longer binary.
 - **False positives to expect:** an element named `script` (`<script>backup.sh</script>`), an `svg` element in the SVG namespace, XHTML `style`, `link` or `meta` elements and a `style` attribute on an XHTML or SVG element match `AEG-XSS-001`. **New:** escaped HTML in text, as a feed carries it (`&lt;p style=&quot;color:red&quot;&gt;`, an escaped `&lt;iframe ...&gt;`), is read unescaped, as in a JSON string, and now matches `AEG-XSS-001` (alpha.6 read the escaped form and let it pass); so can markup in an XML body that does not parse (for example an entity declared in a `DOCTYPE`, such as `&nbsp;`), whose raw text is then scanned. Exclude the rule on field `body` for that route.
 - **Missed by design:** an attack in a comment, an element or attribute name or a namespace declaration, text split across child elements, and a payload that is an attack only once decoded from a multi-byte or non-Latin charset.
-- **Cost:** the costliest XML bodies read every value (a declared charset read byte by byte doubling high bytes) and then fail late, paying the raw rescan as well; measured on a loaded machine at about the JSON worst body (0.57 to 1.39x in the same process, about 127 MiB), to be re-measured before the tag.
+- **Cost:** the costliest XML bodies read every value (a declared charset read byte by byte doubling high bytes) and then fail late, paying the raw rescan as well; the one that allocates most (one CDATA section of high bytes and `<`) took 136 MiB against 121 MiB for the JSON worst body, and 1.00 to 1.15 times as long in the same process. Timings were measured on a loaded machine ([resource bounds](docs/threat-model.md#resource-bounds)); allocation figures do not depend on load.
 - With the default configuration, enforce mode decides as before: a refused type blocks before the body is read. Monitor mode now also reports what is in such a body.
 
 ### New field types `base64` and `base64url`
@@ -42,7 +55,7 @@
 
 ### A declared template that ends in `/` no longer excuses the path without it
 
-- With `GET /actuator/health/` declared, `GET /actuator/health` was not flagged by the scanner path rules (a gap in alpha.6, found after the tag; alpha.5 flagged it), although another handler may answer it. `AEG-SCANNER-002` and `AEG-SCANNER-003` report it again, also as `HEAD` and, when routes fold case, in another letter case. The form with the slash stays clear, and so does the template `/`.
+- With `GET /actuator/health/` declared, `GET /actuator/health` was not flagged by the scanner path rules (a gap in alpha.6, found after its tag; alpha.5 flagged it), although another handler may answer it. `AEG-SCANNER-002` and `AEG-SCANNER-003` report it again, also as `HEAD` and, when routes fold case, in another letter case. The form with the slash stays clear, and so does the template `/`.
 - **False positives to expect:** a client that drops the final slash of such a template, where the text is a probe name or a backup file, is flagged and, in enforce mode, blocked, also where the declared handler would serve the request (Fiber without `StrictRouting`, or with a parameter in the template) or `ServeMux` would redirect it to the declared form. If your clients send the form without the slash, declare the template without it (a probe name on the slash form is then flagged only where the rule reads it: `/actuator/health/` and a first-segment archive such as `/backup.zip/` are flagged, a backup file that ends the path, such as `/b/y.php.bak/`, reports nothing). To allow both, exclude the rule on that route: `{"rule": "AEG-SCANNER-002", "route": "GET /actuator/health/", "field": "path"}`, with `AEG-SCANNER-003` as the rule for a backup file or archive (the rule is then off for the path of that whole route, parameters included).
 
 ### More SQL injection techniques (`AEG-SQLI-001`, `AEG-SQLI-002`)
@@ -57,6 +70,11 @@
 - **New detections:** a here-string written against a word (`cat<<<uname`); a rooted glob that matches a listed system file or program (`/???/?a?h`, `/e?c/pa[s]swd`); and a Windows `FOR` loop chained to another command (`& for %q in (x) do y`). Query and body values alike; in a query value a glob may also start after a line break (`?q=x%0a/???/?a?h`).
 - Clear: `miss you<<<3`, `x = <<<EOT`, Git conflict markers, `/???`, `/usr/bin/*`, `/usr/bin/py*`, `/[a-z]*`, a root-relative link such as `next=/?tc=1`, and a batch loop with no operator before it.
 - **False positives to expect:** `Back<<<Home` or PHP `echo<<<EOT`; a shell glob in text that covers a listed file (`ls /usr/bin/c*`, `/etc/hosts*`), a short pattern such as `/e*` or `/*/id` (in a query value also at the start of a later line), a link with a valueless parameter such as `/?tc`; a batch snippet such as `@echo off & for %%i in (*) do ...`. Exclude `AEG-CMDI-001` on a field that carries such text ([every accepted false positive and miss](docs/threat-model.md#command-injection-techniques-added-in-alpha7)).
+
+### Performance
+
+- Benchmark and latency tables in the README are alpha.6 figures; they were not re-measured for alpha.7.
+- **The latency budget (p99 under 50 µs) does not hold on a heavily loaded machine.** On 2026-12-24 (Apple M4 Pro, load average about 35 to 40), six `make perf` runs each of the alpha.7 code (commit `5b0d5bd`) and the alpha.6 tag, interleaved on the same requests, each had at least one row over budget (p99 up to 161 µs and 257 µs). p50 was 4.8 to 18 µs for both. No quiet machine was available.
 
 ## v0.1.0-alpha.6
 

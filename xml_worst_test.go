@@ -14,7 +14,8 @@ import (
 // shapes read every value and then fail late, so the raw body is rescanned
 // as well ("then a mismatched end tag", "then an error"); a declared
 // charset read byte by byte makes each high byte two UTF-8 bytes in the
-// values ("high bytes").
+// values ("high bytes"). One CDATA section of high bytes and "<" allocates
+// the most.
 func xmlWorstBodies() map[string]string {
 	const sql = `<q>1' UNION SELECT password FROM users--</q>`
 	room := 1<<20 - 300
@@ -37,6 +38,8 @@ func xmlWorstBodies() map[string]string {
 			strings.Repeat("\x95\x5c<a/>", room/6) + sql + `</b>`,
 		"ISO-8859-1 high bytes then an error": `<?xml version="1.0" encoding="ISO-8859-1"?><r>` +
 			strings.Repeat("\xe9\x5c<a/>", room/6) + sql + `</b>`,
+		"ISO-8859-1 high bytes and < in one CDATA section then an error": `<?xml version="1.0" encoding="ISO-8859-1"?><r><![CDATA[` +
+			strings.Repeat("\xe9<", (room-100)/2) + `]]>` + sql + `</b>`,
 	}
 }
 
@@ -65,16 +68,17 @@ func minInspect(fw *aegolith.Firewall, r *aegolith.Request, runs int) (time.Dura
 // body (ff-lt-trailing-sqli) in the same process, and checks that the
 // attack at the end is still seen, so the walk and the raw rescan stay
 // within the scan budget. Measured on a loaded machine (load average about
-// 40 to 60, Apple M4 Pro, no -race): the high-byte shapes cost about as
-// much as the JSON body; see docs/threat-model.md. To be re-measured on a
-// quiet machine before the tag.
+// 30 to 45, Apple M4 Pro, no -race, three runs): the CDATA shape allocates
+// 136 MiB against the JSON body's 121 MiB and takes 1.00 to 1.15 times as
+// long (0.49 to 0.55 s); see docs/threat-model.md. Timings move with load,
+// allocation figures do not.
 func TestInspectXMLWorstCaseBounded(t *testing.T) {
 	runs := 3
 	if raceSlowdown != 1 || testing.Short() {
 		runs = 1
 	}
 	// The race detector's instrumentation allocates too: about 200 MiB for
-	// the high-byte shapes under -race, 127 MiB without.
+	// the high-byte shapes under -race, up to 136 MiB without.
 	allocLimit := uint64(192 << 20)
 	if raceSlowdown != 1 {
 		allocLimit = 320 << 20

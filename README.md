@@ -9,7 +9,7 @@ before it runs attack detectors, and runs those detectors only where the input i
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Status: alpha](https://img.shields.io/badge/status-alpha-orange.svg)](#status-and-roadmap)
-[![Release: v0.1.0-alpha.6](https://img.shields.io/badge/release-v0.1.0--alpha.6-informational.svg)](CHANGELOG.md#v010-alpha6)
+[![Release: v0.1.0-alpha.7](https://img.shields.io/badge/release-v0.1.0--alpha.7-informational.svg)](CHANGELOG.md#v010-alpha7)
 [![Go 1.25+](https://img.shields.io/badge/Go-1.25%2B-00ADD8.svg?logo=go&logoColor=white)](go.mod)
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [Adapt it to your API](#adapt-it-to-your-api) · [Rules](#rules) · [Results](#corpus-results) · [Performance](#performance) · [Roadmap](#status-and-roadmap) · [Threat model](docs/threat-model.md)
@@ -24,9 +24,9 @@ before it runs attack detectors, and runs those detectors only where the input i
 | Topic | Summary |
 |---|---|
 | **What it is** | A Go library. Middleware for `net/http` and Fiber v2, or call `Inspect` yourself. Not a proxy, not a service, no infrastructure. |
-| **Latest release** | `v0.1.0-alpha.6`, 2026-11-26, for the core module and `adapters/fiberv2`. [What changed](#whats-new-in-alpha6). |
+| **Latest release** | `v0.1.0-alpha.7`, 2026-12-24, for the core module; `adapters/fiberv2` is at `v0.1.0-alpha.6`. **It can newly block on upgrade:** [what changed](#whats-new-in-alpha7). |
 | **Requirements** | Go 1.25 or later. The core depends on the standard library and [libinjection-go](https://github.com/corazawaf/libinjection-go) only; Fiber lives in its own module. |
-| **Cost per request** | 13.7 µs for a search GET and 19.2 µs for a JSON POST: lowest of four `make bench` rounds on an Apple M4 Pro laptop, no policy. A hostile 1 MiB body can cost about 0.45 s. The p99 budget of 50 µs was missed in some runs. [Details and caveats](#performance). |
+| **Cost per request** | 13.7 µs for a search GET and 19.2 µs for a JSON POST: lowest of four `make bench` rounds on an Apple M4 Pro laptop, no policy, measured on the alpha.6 code. A hostile 1 MiB body can cost about 0.45 s. The p99 budget of 50 µs was missed in some runs. [Details and caveats](#performance). |
 | **Corpus** | 226 (no policy) and 227 (typed policy) of 230 attacks blocked, 0 of 195 legitimate requests flagged. The corpus was written by the people who tuned the rules. [Details](#corpus-results). |
 | **Safe start** | Monitor mode does not block on matches; it reports what would have been blocked. With `fail_open` set to `false`, an internal error or panic still blocks. |
 | **Not** | A CRS clone, a ModSecurity rule engine, a rate limiter, a bot filter, or a replacement for an edge or network WAF. |
@@ -50,7 +50,7 @@ before it runs attack detectors, and runs those detectors only where the input i
   - [Settings reference](#settings-reference)
 - [Supported languages and frameworks](#supported-languages-and-frameworks)
 - [Rules](#rules)
-- [What's new in alpha.6](#whats-new-in-alpha6)
+- [What's new in alpha.7](#whats-new-in-alpha7)
 - [Corpus results](#corpus-results)
 - [Performance](#performance)
 - [WAF bench](#waf-bench)
@@ -63,7 +63,7 @@ before it runs attack detectors, and runs those detectors only where the input i
 ## Quick start
 
 ```sh
-go get github.com/ergasterion-dev/aegolith@v0.1.0-alpha.6
+go get github.com/ergasterion-dev/aegolith@v0.1.0-alpha.7
 ```
 
 ### net/http
@@ -114,6 +114,7 @@ The adapter is its own Go module, so the core never pulls in Fiber:
 
 ```sh
 go get github.com/ergasterion-dev/aegolith/adapters/fiberv2@v0.1.0-alpha.6
+go get github.com/ergasterion-dev/aegolith@v0.1.0-alpha.7   # the adapter tag alone selects core alpha.6
 ```
 
 ```go
@@ -462,21 +463,21 @@ Every rule that the code can emit. Rule IDs are `AEG-<CATEGORY>-<NNN>` and are m
 
 | Rule | Category | Default | What it flags |
 |---|---|---|---|
-| `AEG-SQLI-001` | sqli | block | SQL injection (libinjection, also read from the keywords inside a value after leading words or padding), stacked statements that copy to or from a program, and on `main` Postgres JSON operators and casts and a quote breakout that ends in a comment or `;` ([details](docs/threat-model.md#sql-techniques-added-in-alpha7)). Also run on JSON, query and form key names (the match names the key and carries no snippet). |
-| `AEG-SQLI-002` | sqli | block | SQL time-delay and command-execution tokens as whole words: `WAITFOR DELAY` or `WAITFOR TIME` with a literal or `@variable`, `xp_cmdshell` (the bare name), and `pg_sleep(`, `pg_sleep_for(`, `pg_sleep_until(`, `DBMS_LOCK.SLEEP(`, `DBMS_SESSION.SLEEP(` calls; blanks and SQL comments between the parts. On `main`, also MySQL `sleep(` and `benchmark(` inside an expression ([details](docs/threat-model.md#sql-techniques-added-in-alpha7)). Also run on key names that are not plain identifiers. *New in alpha.6.* |
+| `AEG-SQLI-001` | sqli | block | SQL injection (libinjection, also read from the keywords inside a value after leading words or padding), stacked statements that copy to or from a program, and from alpha.7 Postgres JSON operators and casts and a quote breakout that ends in a comment or `;` ([details](docs/threat-model.md#sql-techniques-added-in-alpha7)). Also run on JSON, query and form key names (the match names the key and carries no snippet). |
+| `AEG-SQLI-002` | sqli | block | SQL time-delay and command-execution tokens as whole words: `WAITFOR DELAY` or `WAITFOR TIME` with a literal or `@variable`, `xp_cmdshell` (the bare name), and `pg_sleep(`, `pg_sleep_for(`, `pg_sleep_until(`, `DBMS_LOCK.SLEEP(`, `DBMS_SESSION.SLEEP(` calls; blanks and SQL comments between the parts. From alpha.7, also MySQL `sleep(` and `benchmark(` inside an expression ([details](docs/threat-model.md#sql-techniques-added-in-alpha7)). Also run on key names that are not plain identifiers. *New in alpha.6.* |
 | `AEG-XSS-001` | xss | block | Cross-site scripting (libinjection), including `javascript:` URLs. |
-| `AEG-CMDI-001` | cmdi | block | A shell operator followed by a known command used the way a shell is used, an absolute system path, a `$(...)` or `$((...))` substitution that does not read as a dollar amount, an `echo` probe after an operator, reverse-shell or Shellshock markers; on `main`, also a here-string written against a word (`cat<<<x`), a glob that names a system file (`/e?c/pa[s]swd`) and a Windows `FOR` loop after an operator ([details](docs/threat-model.md#command-injection-techniques-added-in-alpha7)). |
-| `AEG-CODEI-001` | codei | block | PHP open tags, `eval`/`assert` of `base64_decode`, Node `child_process` access; on `main`, also short PHP tags and PHP dynamic calls such as `('system')(...)` and `$_GET[...](...)` ([details](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7)). |
+| `AEG-CMDI-001` | cmdi | block | A shell operator followed by a known command used the way a shell is used, an absolute system path, a `$(...)` or `$((...))` substitution that does not read as a dollar amount, an `echo` probe after an operator, reverse-shell or Shellshock markers; from alpha.7, also a here-string written against a word (`cat<<<x`), a glob that names a system file (`/e?c/pa[s]swd`) and a Windows `FOR` loop after an operator ([details](docs/threat-model.md#command-injection-techniques-added-in-alpha7)). |
+| `AEG-CODEI-001` | codei | block | PHP open tags, `eval`/`assert` of `base64_decode`, Node `child_process` access; from alpha.7, also short PHP tags and PHP dynamic calls such as `('system')(...)` and `$_GET[...](...)` ([details](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7)). |
 | `AEG-CODEI-002` | codei | block | A Java serialized object (`rO0AB`, `aced0005`). |
-| `AEG-LDAP-001` | ldap | block | LDAP filter breakers (`*)(`, `)(\|`, `)(&`, `)(!`); on `main`, also more broken-out and nested filters such as `(\|(uid=` and extensible matches `attr:OID:=` ([details](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7)). |
-| `AEG-SSTI-001` | ssti | block | Template expressions with code in them (`{{ ... }}` including Go template actions such as `printf` and `call` and filter pipes with a call, argument or sensitive name, `${T(`, `${7*7}`, `${a.b}` with a sensitive name and calls in `${...}`, any call, index, `*` or member access in `#{...}` except a plain data path that is not nested in another `#{`, `<%= %>`, `{% %}`); on `main`, also Perl `@{[ ]}` interpolation ([details](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7)). |
+| `AEG-LDAP-001` | ldap | block | LDAP filter breakers (`*)(`, `)(\|`, `)(&`, `)(!`); from alpha.7, also more broken-out and nested filters such as `(\|(uid=` and extensible matches `attr:OID:=` ([details](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7)). |
+| `AEG-SSTI-001` | ssti | block | Template expressions with code in them (`{{ ... }}` including Go template actions such as `printf` and `call` and filter pipes with a call, argument or sensitive name, `${T(`, `${7*7}`, `${a.b}` with a sensitive name and calls in `${...}`, any call, index, `*` or member access in `#{...}` except a plain data path that is not nested in another `#{`, `<%= %>`, `{% %}`); from alpha.7, also Perl `@{[ ]}` interpolation ([details](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7)). |
 | `AEG-SSTI-002` | ssti | block | Server-side include directives: `<!--#` and `exec`, `include`, `echo`, `config`, `set`, `fsize` or `flastmod` with an attribute it takes, or `printenv` (`<!--#exec cmd=`, `<!-- #include file=`). `<!--#region-->` and `<!--#if-->` are clear. *New in alpha.6.* |
 | `AEG-JNDI-001` | jndi | block | Log4Shell `${jndi:` lookups, including nested obfuscation. |
-| `AEG-CRLF-001` | crlf | block | CR or LF (raw or encoded) followed by a response header name; on `main`, also by an SMTP, POP3 or IMAP command such as `MAIL FROM:<` or `a001 SELECT INBOX` ([details](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7)). |
+| `AEG-CRLF-001` | crlf | block | CR or LF (raw or encoded) followed by a response header name; from alpha.7, also by an SMTP, POP3 or IMAP command such as `MAIL FROM:<` or `a001 SELECT INBOX` ([details](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7)). |
 | `AEG-LFI-001` | lfi | block | Directory traversal (`../`, encoded forms) or a NUL byte in a value. |
 | `AEG-LFI-002` | lfi | block | Sensitive system file names (`/etc/passwd`, `/proc/self/`, `win.ini`, ...). |
 | `AEG-RFI-001` | rfi | block | Wrapper and remote-include URLs (`file:`, `php://`, `gopher://`, `dict://`, `ldap://`, `expect://`, `jar:`, `data:text/html`, an http(s) URL ending in `?`). |
-| `AEG-SSRF-001` | ssrf | block | A URL to a cloud metadata endpoint; on `main`, also written `http:host` or `http:/host`, or with ideographic dots ([details](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7)). |
+| `AEG-SSRF-001` | ssrf | block | A URL to a cloud metadata endpoint; from alpha.7, also written `http:host` or `http:/host`, or with ideographic dots ([details](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7)). |
 | `AEG-SSRF-002` | ssrf | block | A URL to localhost, a loopback, private or link-local address, in the same spellings as `AEG-SSRF-001`. Not applied to `Referer`. |
 | `AEG-XXE-001` | xxe | block | An XML `DOCTYPE` with an external identifier or an entity, in a body typed `application/xml`, `text/xml` or `+xml` (`image/svg+xml` and other binary types are not read). |
 
@@ -492,27 +493,26 @@ Every rule that the code can emit. Rule IDs are `AEG-<CATEGORY>-<NNN>` and are m
 | `AEG-PPOLL-001` | protopollution | block | A JSON key `__proto__`, `constructor` or `prototype`; a query or form key with a `__proto__` segment or `constructor` then `prototype` in bracket or dot form (`__proto__[isAdmin]`, `a.constructor.prototype.x`). |
 | `AEG-SESSION-001` | session | block | A session identifier in a query, form or JSON value (`PHPSESSID=`, `JSESSIONID=`, `ASPSESSIONID`). |
 | `AEG-SCANNER-001` | scanner | block | A known scanner in `User-Agent` (sqlmap, nikto, nuclei, masscan, nmap, zgrab, wpscan, dirbuster, gobuster, ffuf, wfuzz, feroxbuster, hydra, acunetix, nessus, openvas, commix, netsparker, arachni, w3af, webinspect, havij, sqlninja, whatweb, detectify, jorgee, zmeu, paros, `qualys was`, and `vega` followed by `/`), as whole words. |
-| `AEG-SCANNER-002` | scanner | block | A well-known probe path: `/wp-admin`, `/phpmyadmin`, `/actuator`, `/server-status`, secret dotfiles (`/.htpasswd`, `/.htaccess`, `/.git-credentials`, `/.npmrc`, `/.netrc`, `/.DS_Store`, shell histories, ...) and private keys (`/id_rsa`, ...) at the path start; on `main`, also AI-assistant files there (`/.claude`, `/.cursor`, ...; [details](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7)); `/.env`, `/.git/`, `/.aws/`, `/.ssh/`, `/wp-login.php` and the whole segments `.git`, `.svn`, `.hg`, `.bzr` at the start of any segment; and `/actuator/<endpoint>` (`env`, `heapdump`, ...) at any depth. Not raised for text that lies wholly in literal segments of a declared route the request matched (a route `GET /api/v1/stores/:id/actuator/health`). |
+| `AEG-SCANNER-002` | scanner | block | A well-known probe path: `/wp-admin`, `/phpmyadmin`, `/actuator`, `/server-status`, secret dotfiles (`/.htpasswd`, `/.htaccess`, `/.git-credentials`, `/.npmrc`, `/.netrc`, `/.DS_Store`, shell histories, ...) and private keys (`/id_rsa`, ...) at the path start; from alpha.7, also AI-assistant files there (`/.claude`, `/.cursor`, ...; [details](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7)); `/.env`, `/.git/`, `/.aws/`, `/.ssh/`, `/wp-login.php` and the whole segments `.git`, `.svn`, `.hg`, `.bzr` at the start of any segment; and `/actuator/<endpoint>` (`env`, `heapdump`, ...) at any depth. Not raised for text that lies wholly in literal segments of a declared route the request matched (a route `GET /api/v1/stores/:id/actuator/health`). |
 | `AEG-SCANNER-003` | scanner | block | A backup, editor or PHP file (`.bak`, `.old`, `.orig`, `.swp`, `.save`, `.php`, a trailing `~`), or a SQL dump, SQLite file or archive as the first segment (`/backup.sql`, `/users.sql.gz`, `/db.sqlite`, `/backup2026.zip`; deeper names such as `/api/v1/exports/orders.sql` and compressed web files such as `/sitemap.xml.gz` are clear). Not raised for a last segment spelled literally by a declared route. |
 
 </details>
 
-## What's new in alpha.6
+## What's new in alpha.7
 
-`v0.1.0-alpha.6` was tagged on 2026-11-26 for the core module and for `adapters/fiberv2`, which now requires core alpha.6. It fixes the false positives found by an external validation of alpha.5 (public attack payload lists and benign text) and closes several cheap recall gaps. The full list is in the [changelog](CHANGELOG.md#v010-alpha6); every cost and accepted miss is in the [threat model](docs/threat-model.md#changes-in-alpha6-and-what-they-cost).
+`v0.1.0-alpha.7` (2026-12-24) is a release of the core module. The latest `adapters/fiberv2` tag is `v0.1.0-alpha.6`. The full list is in the [changelog](CHANGELOG.md#v010-alpha7).
+
+> [!IMPORTANT]
+> **alpha.7 can newly block requests that alpha.6 let through.** Run it in monitor mode on your traffic before you enforce. New blocks can come from allowed textual content types that were not inspected before, escaped HTML in XML feeds, `style` attributes on XHTML or SVG elements, command-injection glob, `<<<` redirect and batch loop shapes, the new SQL, template, PHP, LDAP, mail-command, scanner and SSRF checks, and a declared template that ends in `/` requested without it. The false positives to expect are listed in the threat model: [XML bodies](docs/threat-model.md#xml-bodies), [command injection](docs/threat-model.md#command-injection-techniques-added-in-alpha7), [SQL](docs/threat-model.md#sql-techniques-added-in-alpha7), [template, PHP and LDAP](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7), [mail commands, assistant files and URL spellings](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7).
 
 | Area | Change |
 |---|---|
-| **New rules** (block by default) | `AEG-SQLI-002` (SQL time-delay and command-execution tokens), `AEG-SSTI-002` (server-side include directives). |
-| **Fewer false positives** | Percentages and size ranges in product text (SQLi); locale tokens in user agents, prose `&`, markdown backtick spans (CmdI); backticks in HTML comments, placeholder tags, a mention of `<!DOCTYPE` (XSS); placeholder filter pipes, `${t('cart.title')}`, plain `#{ }` data paths (SSTI). |
-| **New detections** | `$(...)` substitutions and `echo` probes after an operator; more template shapes; VCS directories at any depth, secret dotfiles, root SQL dumps and archives, and 14 more scanner user agents. |
-| **Behaviour change** | A probe-path match is not reported when the text lies wholly in literal segments of the declared route the request matched, so `GET /api/v1/stores/:id/actuator/health` clears its own `actuator/health`. |
-| **New false positives to expect** | Shell snippets with `$(...)`, the bare name `xp_cmdshell`, a quoted server-side include, an archive or SQL file served as the first path segment (`/app.zip`), an application whose user-agent token is a scanner word (`Paros/2.1`). |
-| **Corpus** | 230 attacks and 195 legitimate requests (was 137 and 130), 0 false positives. |
-| **Speed** | Slower than alpha.5 on identical requests: search GET and cart POST benchmarks 14 to 21%, worst-case bodies 4 to 6%, median p99 latency 11 to 24% (release measurements). See [Performance](#performance). |
-
-> [!NOTE]
-> **On `main` but not in the tag.** After the core tag, `main` gained documentation (a known gap of the tag found after tagging, declared templates that end in `/`; tighter adapter notes; comments in `internal/engine/inputs.go`), one adapter test (`adapters/fiberv2/scanner_route_test.go`) and the adapter's pin to core alpha.6 in its `go.mod`. Between the two tags no core Go code that runs changed; the adapter tag `adapters/fiberv2/v0.1.0-alpha.6` includes those changes. After both tags, `main` gained the [WAF bench](#waf-bench), a separate module in `bench/` that is not part of any release, and `make build`, `test`, `test-quick` and `vet` now also cover it. Core on `main` also has the changes listed under [Unreleased](CHANGELOG.md#unreleased), among them the fix for that gap.
+| **Body inspection** | Every non-binary content type is scanned, also one without a content type. XML is read by value, so declarations, namespaces and feed links no longer match `AEG-XSS-001`. |
+| **New field types** | `base64` and `base64url`: the value is decoded and the decoded text is scanned. |
+| **New detections** | More SQL, command injection, template, PHP and LDAP techniques; mail commands (`AEG-CRLF-001`); AI-assistant files (`AEG-SCANNER-002`); more URL spellings (`AEG-SSRF-*`). No new rule IDs. |
+| **Fixed** | A declared template that ends in `/` no longer excuses the path without it from the scanner path rules. |
+| **Corpus** | 230 attacks and 195 legitimate requests, 0 false positives. |
+| **Speed** | Not re-benchmarked; see [Performance](#performance). |
 
 ## Corpus results
 
@@ -543,7 +543,7 @@ Both gates also require **0 false positives**. Output of `make corpus` (`go test
 | **Attacks** | **226** | **227** | **230** |
 | **False positives** | **0** | **0** | **195** |
 
-**What it misses** (4 attacks generic, 3 API-aware; all four were also missed before alpha.4 and are unchanged in alpha.6):
+**What it misses** (4 attacks generic, 3 API-aware; all four were also missed before alpha.4 and are unchanged in alpha.7):
 
 | Attack | Generic | API-aware | Why |
 |---|---|---|---|
@@ -556,7 +556,9 @@ Both gates also require **0 false positives**. Output of `make corpus` (`go test
 
 ## Performance
 
-Measured on a developer laptop, not a server, on 2026-11-27 at commit `7ec9018`. The Go code that runs is the same as in the `v0.1.0-alpha.6` tag (only comments changed since). The commands are at the end of this section.
+Measured on a developer laptop, not a server, on 2026-11-27 at commit `7ec9018`. The Go code that ran is the same as in the `v0.1.0-alpha.6` tag (only comments differed). The commands are at the end of this section.
+
+**The benchmark and latency tables below are alpha.6 figures; they were not re-measured for alpha.7**, which changes what the detectors and the body inspection do. On 2026-12-24, on the same laptop at a load average of about 35 to 40, six `make perf` runs each of the alpha.7 code (commit `5b0d5bd`) and the alpha.6 tag, interleaved on the same requests, **each had at least one row over the 50 µs budget** (p99 up to 161 µs and 257 µs; p50 4.8 to 18 µs for both). No quiet machine was available.
 
 | Item | Value |
 |---|---|
@@ -601,7 +603,7 @@ Measured on a developer laptop, not a server, on 2026-11-27 at commit `7ec9018`.
 | many tags, trailing SQLi | 290 ms | 96 MB |
 | many tags in one value | 148 ms | 50 MB |
 
-An XML body's costliest shapes (every value read with a declared single-byte-read charset doubling high bytes, then a late parse error and the raw rescan) cost about as much as the first body above in the same process (0.57 to 1.39x, about 127 MiB), measured on a loaded machine; they are to be re-measured on a quiet one before alpha.7 is tagged (see [resource bounds](docs/threat-model.md#resource-bounds)). More than half of the worst case is spent inside libinjection-go: 54 to 63% of all CPU samples, garbage collection included, in CPU profiles of these three bodies at commit `b0c0ec0` (the same detector code; not re-profiled for this page). Front the service with a body size limit set to what you actually accept; see [resource bounds](docs/threat-model.md#resource-bounds).
+In alpha.7 the XML body that allocates most (one CDATA section of high bytes and `<` in a declared single-byte-read charset, then a late parse error and the raw rescan) takes 136 MiB against 121 MiB for the first body above, and 1.00 to 1.15 times as long in the same process. The timings were measured on a loaded machine; allocation figures do not depend on load (see [resource bounds](docs/threat-model.md#resource-bounds)). More than half of the worst case is spent inside libinjection-go: 54 to 63% of all CPU samples, garbage collection included, in CPU profiles of these three bodies at commit `b0c0ec0` (the same detector code; not re-profiled for this page). Front the service with a body size limit set to what you actually accept; see [resource bounds](docs/threat-model.md#resource-bounds).
 
 <details>
 <summary><b>Release measurements (2026-11-26, commit <code>b0c0ec0</code>) and the comparison with alpha.5</b></summary>
@@ -693,7 +695,7 @@ make bench-load DURATION=1h RPS=2000        # load report in bench/out/load/repo
 
 Aegolith v0.1 is **alpha**. What that means:
 
-- **Alpha release (`v0.1.0-alpha.6`, see the [changelog](CHANGELOG.md)).** Pin the version. The public API, the config format and rule behaviour can change without notice before a release.
+- **Alpha release (`v0.1.0-alpha.7`, see the [changelog](CHANGELOG.md)).** Pin the version. The public API, the config format and rule behaviour can change without notice before a release.
 - **Tuned on one corpus.** It blocks 226 and 227 of the 230 corpus attacks with no false positives on 195 legitimate requests. That says nothing about your traffic. Start in monitor mode.
 - **Not promised:** that it catches every attack in a class, that it never flags a legitimate request, protection against anything in [what it does not protect against](docs/threat-model.md#what-it-does-not-protect-against), or a fixed upgrade path for config files.
 - **Your responsibilities remain:** parameterised queries, output escaping, authorization checks, rate limiting and a body size limit in front of the service (at or below `max_body_bytes`; see [step 5](#5-cap-the-body-and-decide-about-compression)).

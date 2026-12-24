@@ -11,6 +11,14 @@ module stays free of Fiber.
 go get github.com/ergasterion-dev/aegolith/adapters/fiberv2@v0.1.0-alpha.6
 ```
 
+That adapter release requires core `v0.1.0-alpha.6`. To run it with core
+`v0.1.0-alpha.7`, also upgrade the core, after reading
+[what alpha.7 can newly block](../../CHANGELOG.md#v010-alpha7):
+
+```sh
+go get github.com/ergasterion-dev/aegolith@v0.1.0-alpha.7
+```
+
 ## Usage
 
 ```go
@@ -72,8 +80,8 @@ Core `v0.1.0-alpha.6` still excuses a declared template that ends in `/`,
 requested without that slash, and with `StrictRouting` a template without
 parameters is then served by a later `:name`, `*` or catch-all handler, if
 there is one. With that version, if that could happen, register the route and
-declare its template without the final slash. The fix on core `main` after
-alpha.6 ([changelog](../../CHANGELOG.md#unreleased)) reports that request too,
+declare its template without the final slash. Core `v0.1.0-alpha.7`
+([changelog](../../CHANGELOG.md#v010-alpha7)) reports that request too,
 also where Fiber serves it with the declared handler (without `StrictRouting`,
 or with a parameter in the template).
 
