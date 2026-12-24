@@ -558,7 +558,7 @@ Both gates also require **0 false positives**. Output of `make corpus` (`go test
 
 Measured on a developer laptop, not a server, on 2026-11-27 at commit `7ec9018`. The Go code that ran is the same as in the `v0.1.0-alpha.6` tag (only comments differed). The commands are at the end of this section.
 
-**The benchmark and latency tables below are alpha.6 figures; they were not re-measured for alpha.7**, which changes what the detectors and the body inspection do. On 2026-12-24, on the same laptop at a load average of about 35 to 40, six `make perf` runs each of the alpha.7 code (commit `5b0d5bd`) and the alpha.6 tag, interleaved on the same requests, **each had at least one row over the 50 µs budget** (p99 up to 161 µs and 257 µs; p50 4.8 to 18 µs for both). No quiet machine was available.
+**The benchmark and latency tables below are alpha.6 figures; they were not re-measured for alpha.7**, which changes what the detectors and the body inspection do. The alpha.7 code (commit `5b0d5bd`) passed `make perf` (p99 under 50 µs) on 2026-12-24 in one run on a loaded Apple M4 Pro, with p99 15 to 40 µs, and failed it in heavier periods, with p99 up to about 400 µs: the result depends on machine load. Alternating runs against alpha.6 showed no regression; the alpha.7 code has not been measured on an idle machine.
 
 | Item | Value |
 |---|---|

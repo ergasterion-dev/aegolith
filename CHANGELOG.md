@@ -74,7 +74,7 @@
 ### Performance
 
 - Benchmark and latency tables in the README are alpha.6 figures; they were not re-measured for alpha.7.
-- **The latency budget (p99 under 50 µs) does not hold on a heavily loaded machine.** On 2026-12-24 (Apple M4 Pro, load average about 35 to 40), six `make perf` runs each of the alpha.7 code (commit `5b0d5bd`) and the alpha.6 tag, interleaved on the same requests, each had at least one row over budget (p99 up to 161 µs and 257 µs). p50 was 4.8 to 18 µs for both. No quiet machine was available.
+- **Latency:** The alpha.7 code (commit `5b0d5bd`) passed `make perf` (p99 under 50 µs) on 2026-12-24 in one run on a loaded Apple M4 Pro, with p99 15 to 40 µs, and failed it in heavier periods, with p99 up to about 400 µs: the result depends on machine load. Alternating runs against alpha.6 showed no regression; the alpha.7 code has not been measured on an idle machine.
 
 ## v0.1.0-alpha.6
 
