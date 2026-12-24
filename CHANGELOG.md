@@ -74,7 +74,8 @@
 ### Performance
 
 - Benchmark and latency tables in the README are alpha.6 figures; they were not re-measured for alpha.7.
-- **Latency:** The alpha.7 code (commit `5b0d5bd`) passed `make perf` (p99 under 50 µs) on 2026-12-24 in one run on a loaded Apple M4 Pro, with p99 15 to 40 µs, and failed it in heavier periods, with p99 up to about 400 µs: the result depends on machine load. Alternating runs against alpha.6 showed no regression; the alpha.7 code has not been measured on an idle machine.
+- **Latency:** The alpha.7 code (commit `5b0d5bd`) passed `make perf` (p99 under 50 µs) on 2026-12-24 in one run on a loaded Apple M4 Pro, with p99 15 to 40 µs, and failed it in heavier periods: the result depends on machine load. Alternating runs against alpha.6 showed no regression; the alpha.7 code has not been measured on an idle machine.
+- **WAF bench** ([alpha.7 report](docs/bench/2026-12-alpha7-report.md), commit `49cb46f`; held-out cases, no policy): 35.2% of attacks blocked (461 of 1310), 20.1% with a content rule, 2.3% false positives (36 of 1538), 3.4% with the example policy. The [first report](docs/bench/2026-11-first-report.md), on alpha.6, had 32.1%, 16.9%, 2.3% and 3.4%. The run was made on a loaded machine and has no load measurement.
 
 ## v0.1.0-alpha.6
 
@@ -116,7 +117,7 @@ Excluding `AEG-SQLI-001` or `AEG-SSTI-001` on a field leaves the new rules on; e
 
 ### Known gap found after the core tag
 
-- **Declared templates that end in `/` (new in alpha.6).** A declared template that ends in `/`, requested without that slash, is excused: with `GET /actuator/health/` declared, `GET /actuator/health` is not flagged (alpha.5 flagged it), and another handler may answer it. Fiber with `StrictRouting` serves it with a later `/actuator/:ep`, `/actuator/*` or catch-all handler, if there is one, when the template has no parameter; Go's `ServeMux` serves it with a pattern that matches the slashless path itself, such as `/actuator/{ep}`. If another handler could answer that path, register the route and declare its template without the final slash. Fixed after the tag; see [Unreleased](#unreleased).
+- **Declared templates that end in `/` (new in alpha.6).** A declared template that ends in `/`, requested without that slash, is excused: with `GET /actuator/health/` declared, `GET /actuator/health` is not flagged (alpha.5 flagged it), and another handler may answer it. Fiber with `StrictRouting` serves it with a later `/actuator/:ep`, `/actuator/*` or catch-all handler, if there is one, when the template has no parameter; Go's `ServeMux` serves it with a pattern that matches the slashless path itself, such as `/actuator/{ep}`. If another handler could answer that path, register the route and declare its template without the final slash. Fixed after the tag; see [v0.1.0-alpha.7](#v010-alpha7).
 
 ### Performance
 

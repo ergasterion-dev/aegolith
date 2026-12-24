@@ -503,7 +503,7 @@ Every rule that the code can emit. Rule IDs are `AEG-<CATEGORY>-<NNN>` and are m
 `v0.1.0-alpha.7` (2026-12-24) is a release of the core module. The latest `adapters/fiberv2` tag is `v0.1.0-alpha.6`. The full list is in the [changelog](CHANGELOG.md#v010-alpha7).
 
 > [!IMPORTANT]
-> **alpha.7 can newly block requests that alpha.6 let through.** Run it in monitor mode on your traffic before you enforce. New blocks can come from allowed textual content types that were not inspected before, escaped HTML in XML feeds, `style` attributes on XHTML or SVG elements, command-injection glob, `<<<` redirect and batch loop shapes, the new SQL, template, PHP, LDAP, mail-command, scanner and SSRF checks, and a declared template that ends in `/` requested without it. The false positives to expect are listed in the threat model: [XML bodies](docs/threat-model.md#xml-bodies), [command injection](docs/threat-model.md#command-injection-techniques-added-in-alpha7), [SQL](docs/threat-model.md#sql-techniques-added-in-alpha7), [template, PHP and LDAP](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7), [mail commands, assistant files and URL spellings](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7).
+> **alpha.7 can newly block requests that alpha.6 let through.** Run it in monitor mode on your traffic before you enforce. New blocks can come from allowed textual content types that were not inspected before, `AEG-XXE-001`, which now runs on every inspected XML body, escaped HTML in XML feeds, `style` attributes on XHTML or SVG elements, command-injection glob, `<<<` redirect and batch loop shapes, the new SQL, template, PHP, LDAP, mail-command, scanner and SSRF checks, and a declared template that ends in `/` requested without it. The false positives to expect are listed in the threat model: [XML bodies](docs/threat-model.md#xml-bodies), [command injection](docs/threat-model.md#command-injection-techniques-added-in-alpha7), [SQL](docs/threat-model.md#sql-techniques-added-in-alpha7), [template, PHP and LDAP](docs/threat-model.md#template-php-and-ldap-techniques-added-in-alpha7), [mail commands, assistant files and URL spellings](docs/threat-model.md#mail-commands-assistant-files-and-url-spellings-added-in-alpha7).
 
 | Area | Change |
 |---|---|
@@ -558,7 +558,7 @@ Both gates also require **0 false positives**. Output of `make corpus` (`go test
 
 Measured on a developer laptop, not a server, on 2026-11-27 at commit `7ec9018`. The Go code that ran is the same as in the `v0.1.0-alpha.6` tag (only comments differed). The commands are at the end of this section.
 
-**The benchmark and latency tables below are alpha.6 figures; they were not re-measured for alpha.7**, which changes what the detectors and the body inspection do. The alpha.7 code (commit `5b0d5bd`) passed `make perf` (p99 under 50 µs) on 2026-12-24 in one run on a loaded Apple M4 Pro, with p99 15 to 40 µs, and failed it in heavier periods, with p99 up to about 400 µs: the result depends on machine load. Alternating runs against alpha.6 showed no regression; the alpha.7 code has not been measured on an idle machine.
+**The benchmark and latency tables below are alpha.6 figures; they were not re-measured for alpha.7**, which changes what the detectors and the body inspection do. The alpha.7 code (commit `5b0d5bd`) passed `make perf` (p99 under 50 µs) on 2026-12-24 in one run on a loaded Apple M4 Pro, with p99 15 to 40 µs, and failed it in heavier periods: the result depends on machine load. Alternating runs against alpha.6 showed no regression; the alpha.7 code has not been measured on an idle machine.
 
 | Item | Value |
 |---|---|
@@ -680,7 +680,9 @@ go tool pprof -top -nodefraction=0 -focus=libinjection-go cpu.out
 
 The corpus above was written by the people who tuned the rules. The WAF bench in [`bench/`](bench) measures Aegolith over HTTP against attack sets the project did not write, the OWASP Core Rule Set regression tests (v4.31.0, Apache-2.0) and GoTestWAF (v0.5.11, MIT), pinned by commit in [`bench/sources.json`](bench/sources.json), and against legitimate requests that this repository generates. Its numbers are separate from the corpus results above and from [Performance](#performance).
 
-**First report:** [`docs/bench/2026-11-first-report.md`](docs/bench/2026-11-first-report.md), the tool's unedited output for two detection runs on the machine its run environment table describes, one without a policy and one with the example policy. It counts misses and false positives by source and category, says whether a content rule matched or the detection came only from other checks such as the refusal of a content type, and lists the misses and false positives outside the held-out set. It holds no load measurement.
+**Latest report (alpha.7):** [`docs/bench/2026-12-alpha7-report.md`](docs/bench/2026-12-alpha7-report.md), the tool's unedited output at commit `49cb46f`. On the held-out cases, with no policy, it blocked 35.2% of attacks (461 of 1310), 20.1% with a content rule, with 2.3% false positives (36 of 1538), or 3.4% with the example policy. The first report, on alpha.6, had 32.1%, 16.9%, 2.3% and 3.4%. The run was made on a loaded machine and holds no load measurement.
+
+**First report (alpha.6):** [`docs/bench/2026-11-first-report.md`](docs/bench/2026-11-first-report.md), the tool's unedited output for two detection runs on the machine its run environment table describes, one without a policy and one with the example policy. It counts misses and false positives by source and category, says whether a content rule matched or the detection came only from other checks such as the refusal of a content type, and lists the misses and false positives outside the held-out set. It holds no load measurement.
 
 **Held-out.** A case from any source but the project corpus, generated traffic included, is *held out* if the SHA-256 of any of its decoded payloads (of its case ID if it has none), unsalted, falls in a fixed 30% range. The bench's headline numbers are those of the held-out cases; detectors are not to be tuned on them, and they are counted, never listed. This is a reporting discipline, not a secret: anyone can compute which cases are held out.
 
@@ -707,7 +709,7 @@ Aegolith v0.1 is **alpha**. What that means:
 - [x] Corpus gates, fuzz tests, benchmarks and a latency budget
 - [x] Architecture and threat-model documents
 - [x] First tagged release
-- [x] WAF bench with third-party attack sets and a [first published report](docs/bench/2026-11-first-report.md) ([how to run it](#waf-bench))
+- [x] WAF bench with third-party attack sets and a [first published report](docs/bench/2026-11-first-report.md), followed by an [alpha.7 report](docs/bench/2026-12-alpha7-report.md) ([how to run it](#waf-bench))
 - [ ] v0.2: generate route policies from Go structs or OpenAPI
 - [ ] v0.2: Fiber v3, Gin and Echo adapters (Chi and Gorilla already work through `net/http`)
 - [ ] v0.2: optional Coraza-backed engine for a few risky routes
@@ -719,7 +721,7 @@ The full list, with the reasons, is in the [threat model](docs/threat-model.md#k
 - **Body over the limit.** Only the first `max_body_bytes` of a body are inspected. `AEG-PROTO-003` blocks a longer body by default; if you set it to `monitor`, an attack after the padding is not seen.
 - **Data after a JSON value.** A body with data after its first JSON value is malformed, so it gets a raw rescan that quote-parity padding can evade (`{"a":"x"}'{"q":"1' OR '1'='1"}` is allowed). No standard-library Go decoder reads that trailing value.
 - **Non-UTF-8 JSON charsets** (`charset=utf-16`, `iso-8859-1`) are accepted by the content-type check. This fails safe: the body is inspected as UTF-8 bytes, and UTF-16 is blocked for its NUL bytes.
-- **Worst-case cost.** A hostile 1 MiB body can cost about 0.45 s of CPU on an Apple M4 Pro and 128 MB of allocation (see [Performance](#performance)); the same body took up to 0.66 s while that laptop was loaded, and slower hardware takes longer. In monitor mode an over-cap body of 2 MiB+1 bytes (the Fiber adapter hands over that much) measured about 0.44 s and 145 MB. The scan budget is kept at 8x the body limit on purpose.
+- **Worst-case cost.** A hostile 1 MiB body can cost about 0.45 s of CPU on an Apple M4 Pro and 128 MB of allocation with a JSON body, and an XML body (one CDATA section of high bytes and `<` in a declared single-byte-read charset, then a parse error) allocates 136 MiB against 121 MiB for that JSON body in the same test (see [Performance](#performance)); the same body took up to 0.66 s while that laptop was loaded, and slower hardware takes longer. In monitor mode an over-cap body of 2 MiB+1 bytes (the Fiber adapter hands over that much) measured about 0.44 s and 145 MB. The scan budget is kept at 8x the body limit on purpose.
 
 <details open>
 <summary><b>Recall traded for fewer false positives, and new false positives in alpha.6</b></summary>
